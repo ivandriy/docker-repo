@@ -213,7 +213,8 @@ services:
     volumes:
       - /volume1/docker/synology-monitoring/hyperbackup-exporter.py:/app/exporter.py:ro
       - /var/packages/HyperBackup/var/last_result:/hb/last_result:ro
-      - /var/packages/HyperBackup/etc/synobackup.conf:/hb/synobackup.conf:ro
+      # the folder, not the file: DSM replaces synobackup.conf, a file mount would go stale
+      - /var/packages/HyperBackup/etc:/hb/etc:ro
       - /usr/syno/etc/synoschedule.d/root:/hb/schedule:ro
     restart: always
 

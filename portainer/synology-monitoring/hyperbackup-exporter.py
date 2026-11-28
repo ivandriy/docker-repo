@@ -8,7 +8,11 @@ import http.server
 import os
 
 LAST = "/hb/last_result/backup.last"
-CONF = "/hb/synobackup.conf"
+# The etc folder is mounted, not the file: DSM replaces synobackup.conf on every task edit,
+# and a file bind mount keeps the old inode, so new tasks never showed up.
+CONF = "/hb/etc/synobackup.conf"
+if not os.path.exists(CONF):
+    CONF = "/hb/synobackup.conf"
 SCHED = "/hb/schedule"
 # How old the last success may get before an alert, by schedule type: one run plus slack
 MAX_AGE = {"daily": 36 * 3600, "weekly": 8 * 86400, "monthly": 32 * 86400}
