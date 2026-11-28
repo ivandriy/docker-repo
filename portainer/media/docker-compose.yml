@@ -262,7 +262,9 @@ services:
   # tags and cleans qBittorrent torrents (noHL, tracker errors, orphaned files)
   # config: /volume1/config/qbit_manage/config.yml (copy of qbit_manage/config.yml in this folder)
   qbit_manage:
-    image: ghcr.io/stuffanthings/qbit_manage:v4.15.0
+    # develop until a release supports qBittorrent 5.3.1 (v4.15.0 stops at 5.3.0);
+    # go back to a pinned release tag once one lists 5.3.1 in SUPPORTED_VERSIONS.json
+    image: ghcr.io/stuffanthings/qbit_manage:develop
     container_name: qbit_manage
     environment:
       <<: *lsio-env
