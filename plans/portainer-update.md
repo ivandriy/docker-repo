@@ -69,6 +69,7 @@ Stop the new container, restore the tarball over the data folder, start the `rol
 
 - Leave Portainer out of Watchtower. A silent jump across a DB migration is what the backup step exists for.
 - Bump the 2.45.x patch by hand (same steps, no folder restructuring) when a new patch lands.
+- 2026-12-11: both hosts 2.45.3 to 2.45.5 (DB migrated cleanly). Rollback is the kept `portainer/portainer-ce:2.45.3` image plus the backups `/home/nomad/portainer-backups/portainer-20261211-2.45.3.tgz` (Beelink) and `/volume1/docker/portainer-backup-20261211-2.45.3.tgz` (NAS); old compose files saved as `docker-compose.yml.bak-20261211` next to the live ones. 2.45.5 checks the Origin of console WebSockets; both Traefik routes pass the Host header, so `TRUSTED_ORIGINS` is not set. Set it if consoles stop opening.
 
 ## Phase 2: decide before May 2027
 
