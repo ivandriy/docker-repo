@@ -1,10 +1,13 @@
 # Beelink instance only, copied to /opt/portainer/volumes/traefik/rules/ha.yml.
 # Kept out of rules/: the NAS instance has no https-alt entrypoint.
+# https-alt serves WAN 8443. https-lan serves LAN clients on 443: both AdGuards
+# rewrite ha.MAIN_DOMAIN to 192.168.1.131, so the plain URL works with the NAS off.
 http:
   routers:
     homeassistant_main:
       entryPoints:
         - "https-alt"
+        - "https-lan"
       service: homeassistant
       middlewares:
         - hsts
