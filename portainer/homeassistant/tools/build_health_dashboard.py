@@ -26,9 +26,11 @@ PSI_IO = 'sensor.system_monitor_io_pressure_some_60s_average'
 
 CARD_BG = 'var(--ha-card-background, var(--card-background-color))'
 FULL = [{'width': '100%'}, {'justify-self': 'stretch'}]
+PANEL = {'action': 'navigate', 'navigation_path': '/haghs'}
 
 # Shared JS: builds the list of problems from the HAGHS attributes.
-# Each item: {c: colour, i: mdi icon, t: title, d: detail line}.
+# Each item: {c: colour, i: mdi icon, t: title, d: detail line, k: score_deductions source, p: points}.
+# Points split 100 - score by weight with the largest remainder, as the HAGHS panel does.
 PROBLEMS_JS = r"""
 const s = states['%(score)s'];
 const a = s ? s.attributes : {};
@@ -36,43 +38,64 @@ const R = '#FF453A', O = '#FF9F0A';
 const nm = (x) => typeof x === 'string' ? x : (x && (x.name || x.title || x.entity_id || x.issue_id)) || String(x);
 const ls = (arr, n = 4) => { const v = (arr || []).map(nm); return v.slice(0, n).join(' · ') + (v.length > n ? ` · ще ${v.length - n}` : ''); };
 const P = [];
-const add = (flag, c, i, t, d) => { if (a[flag]) P.push({c, i, t, d}); };
-add('rec_integration_health', R, 'mdi:puzzle-remove-outline', `${a.integration_unhealthy_count} інтеграції не запустилися`, ls(a.integration_unhealthy_entries));
+const add = (flag, c, i, t, d, k) => { if (a[flag]) P.push({c, i, t, d, k, p: 0}); };
+const pl = (n, one, few, many) => { const d = n %% 10, h = n %% 100; return `${n} ${d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many}`; };
+add('rec_integration_health', R, 'mdi:puzzle-remove-outline', pl(a.integration_unhealthy_count, 'інтеграція не запустилася', 'інтеграції не запустилися', 'інтеграцій не запустилися'), ls(a.integration_unhealthy_entries), 'integrations');
 add('rec_update_failed', R, 'mdi:alert-octagon-outline', 'Останній цикл HAGHS завершився з помилкою', 'перевір журнал HA');
-add('rec_repairs', R, 'mdi:wrench-outline', `Repairs: ${a.repair_count}`, ls(a.repairs));
+add('rec_repairs', R, 'mdi:wrench-outline', `Repairs: ${a.repair_count}`, ls(a.repairs), 'repairs');
 const top = (o, n = 4) => Object.entries(o || {}).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(' · ');
 const named = (arr, total) => { const c = {}; let anon = 0; const v = (arr || []).map(nm);
   v.forEach(x => { const t = x.trim(); if (/^[0-9a-f]{32}$/.test(t)) anon++; else c[t] = (c[t] || 0) + 1; });
   const rest = total > v.length ? [`ще ${total - v.length} поза списком HAGHS`] : [];
   return [...Object.entries(c).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, n]) => n > 1 ? `${k} ×${n}` : k), ...(anon ? [`${anon} без назви`] : []), ...rest].join(' · '); };
-add('rec_dead_devices', R, 'mdi:skull-outline', `${a.dead_device_count} пристроїв не на зв'язку`, named(a.dead_devices, a.dead_device_count));
-add('rec_disk_low', R, 'mdi:harddisk', 'Мало місця на диску', '');
-add('rec_backup_stale', R, 'mdi:backup-restore', 'Резервна копія застаріла', '');
-add('rec_core_lag', R, 'mdi:timer-sand', 'HA відповідає повільно', '');
-add('rec_cpu_load', O, 'mdi:cpu-64-bit', 'Високе навантаження процесора', '');
-add('rec_ram_pressure', O, 'mdi:memory', "Тиск на пам'ять", '');
-add('rec_io_pressure', O, 'mdi:harddisk', 'Диск перевантажений (IO)', '');
-add('rec_power_unstable', O, 'mdi:flash-alert-outline', 'Нестабільне живлення', '');
-add('rec_db_over_limit', O, 'mdi:database-alert-outline', `База даних завелика: ${(a.db_size_mb / 1024).toFixed(1)} ГБ`, '');
+add('rec_dead_devices', R, 'mdi:skull-outline', pl(a.dead_device_count, "пристрій не на зв'язку", "пристрої не на зв'язку", "пристроїв не на зв'язку"), named(a.dead_devices, a.dead_device_count));
+add('rec_disk_low', R, 'mdi:harddisk', 'Мало місця на диску', '', 'disk');
+add('rec_backup_stale', R, 'mdi:backup-restore', 'Резервна копія застаріла', '', 'backup');
+const since = a.backup_missing_since ? new Date(a.backup_missing_since) : null;
+add('rec_backup_unverified', R, 'mdi:cloud-question-outline', 'Резервні копії не підтверджені',
+  since && !isNaN(since) ? `джерело мовчить з ${since.toLocaleDateString('uk-UA')}` : 'немає розкладу або успішної автоматичної копії', 'backup_missing');
+add('rec_core_lag', R, 'mdi:home-clock-outline', 'Версія HA відстала на 3 місяці або більше', '', 'core_lag');
+add('rec_cpu_load', O, 'mdi:cpu-64-bit', 'Високе навантаження процесора', '', 'cpu');
+add('rec_ram_pressure', O, 'mdi:memory', "Тиск на пам'ять", '', 'ram');
+add('rec_io_pressure', O, 'mdi:harddisk', 'Диск перевантажений (IO)', '', 'io');
+add('rec_power_unstable', O, 'mdi:flash-alert-outline', 'Нестабільне живлення', '', 'power');
+add('rec_db_over_limit', O, 'mdi:database-alert-outline', `База даних завелика: ${(a.db_size_mb / 1024).toFixed(1)} ГБ`, '', 'database');
 add('rec_config_audit', O, 'mdi:database-cog-outline', 'Recorder без фільтра сутностей', `зберігає ${a.recorder_keep_days} дн, фільтр ${a.recorder_filter_active ? 'є' : 'немає'} · −${a.config_audit_bonus} бонусних балів`);
-add('rec_zombie', O, 'mdi:ghost-outline', `${a.zombie_count} зомбі-сутностей`, top(a.zombie_count_per_integration));
-add('rec_stale', O, 'mdi:clock-alert-outline', `${a.stale_candidate_count} сутностей давно не оновлювались`, ls(a.stale_candidates));
-add('rec_empty_devices', O, 'mdi:package-variant', `${a.empty_device_count} порожніх пристроїв`, ls(a.empty_devices));
-add('rec_updates_pending', O, 'mdi:download-outline', `${(a.pending_updates || []).length} оновлень чекають`, '');
+add('rec_zombie', O, 'mdi:ghost-outline', pl(a.zombie_count, 'зомбі-сутність', 'зомбі-сутності', 'зомбі-сутностей'), top(a.zombie_count_per_integration), 'zombies');
+add('rec_stale', O, 'mdi:clock-alert-outline', pl(a.stale_candidate_count, 'сутність давно не оновлювалась', 'сутності давно не оновлювались', 'сутностей давно не оновлювались'), ls(a.stale_candidates), 'stale');
+add('rec_empty_devices', O, 'mdi:package-variant', pl(a.empty_device_count, 'порожній пристрій', 'порожні пристрої', 'порожніх пристроїв'), ls(a.empty_devices));
+const D = (a.score_deductions || []).filter(x => x.points < 0);
+const waiting = (a.pending_updates || []).length, overdue = (D.find(x => x.source === 'updates') || {}).count || waiting;
+add('rec_updates_pending', O, 'mdi:download-outline', pl(overdue, 'оновлення чекає понад тиждень', 'оновлення чекають понад тиждень', 'оновлень чекають понад тиждень'),
+  waiting > overdue ? `ще ${waiting - overdue} нових поки не забирають балів` : '', 'updates');
 add('rec_pillar_fallback', O, 'mdi:help-circle-outline', 'Частину показників не вдалося виміряти', ls(a.pillar_fallbacks));
 add('rec_cpu_ram_unmeasured', O, 'mdi:help-circle-outline', 'CPU і RAM не вимірюються', '');
+const lost = s && !isNaN(Number(s.state)) ? Math.max(0, 100 - Math.round(Number(s.state))) : 0;
+const W = D.filter(x => !/^(cap|floor)_/.test(x.source)).map(x => ({k: x.source, w: -x.points * (x.pillar === 'hardware' ? 0.4 : 0.6)}));
+const total = W.reduce((n, x) => n + x.w, 0);
+if (total > 0) {
+  W.forEach(x => { x.e = lost * x.w / total; x.p = Math.floor(x.e); });
+  const left = lost - W.reduce((n, x) => n + x.p, 0);
+  [...W].sort((x, y) => (y.e - y.p) - (x.e - x.p) || y.w - x.w).slice(0, left).forEach(x => x.p++);
+}
+const LB = {cpu: 'Навантаження процесора', ram: "Використання пам'яті", io: 'Навантаження диска (IO)', disk: 'Заповнення диска', power: 'Живлення'};
+W.filter(x => x.p > 0).forEach(x => {
+  const hit = P.find(p => p.k === x.k);
+  if (hit) hit.p = x.p; else P.push({c: '#8E8E93', i: 'mdi:minus-circle-outline', t: LB[x.k] || `Інше: ${x.k}`, d: '', k: x.k, p: x.p, minor: true});
+});
+P.sort((x, y) => y.p - x.p);
 """ % {'score': SCORE}
 
 
 def hero():
     js = PROBLEMS_JS + r"""
-if (!s) return '<div style="color:var(--secondary-text-color)">HAGHS недоступний</div>';
+if (!s || isNaN(Number(s.state))) return '<div style="color:var(--secondary-text-color)">HAGHS недоступний</div>';
 const v = Number(s.state);
 const col = (x) => x >= 90 ? '#32D74B' : x >= 70 ? '#FF9F0A' : '#FF453A';
 const word = v >= 90 ? 'Добре' : v >= 70 ? 'Є що виправити' : 'Погано';
 const C = 2 * Math.PI * 32, dash = (C * Math.max(0, Math.min(100, v)) / 100).toFixed(1);
-const n = P.length;
-const sub = n ? `${n} ${n === 1 ? 'проблема' : n < 5 ? 'проблеми' : 'проблем'}` : 'без проблем';
+const n = P.filter(p => !p.minor).length;
+const sub = n ? pl(n, 'проблема', 'проблеми', 'проблем') : 'без проблем';
 const bar = (label, x) => `<div class="hr"><span class="hl">${label}</span><div class="hb"><i style="width:${x}%;background:${col(x)}"></i></div><span class="hv">${x}</span></div>`;
 const facts = `БД ${(a.db_size_mb / 1024).toFixed(1)} ГБ · зберігає ${a.recorder_keep_days} дн · CPU і RAM для оцінки: ${a.cpu_ram_source === 'psi' ? 'PSI ядра' : 'сенсори'}`;
 return `
@@ -96,7 +119,8 @@ return `
         'entity': SCORE,
         'show_name': False, 'show_icon': False, 'show_state': False,
         'triggers_update': [SCORE],
-        'tap_action': {'action': 'more-info'},
+        'tap_action': PANEL,
+        'hold_action': {'action': 'more-info'},
         'custom_fields': {'hero': '[[[' + js + ']]]'},
         'extra_styles': (
             '#hero{text-align:left}'
@@ -122,11 +146,13 @@ return `
 
 def checklist():
     js = PROBLEMS_JS + r"""
+if (!s || isNaN(Number(s.state))) return '<div class="cr"><div class="ct">Немає даних від HAGHS</div></div>';
 if (!P.length) return '<div class="cr"><ha-icon icon="mdi:check-circle-outline" style="color:#32D74B"></ha-icon><div class="ct">Нічого не забирає бали</div></div>';
 return P.map(p => `
 <div class="cr">
   <ha-icon icon="${p.i}" style="color:${p.c}"></ha-icon>
   <div class="cx"><div class="ct">${p.t}</div>${p.d ? `<div class="cd">${p.d}</div>` : ''}</div>
+  ${p.p ? `<div class="cp">−${p.p}</div>` : ''}
 </div>`).join('');
 """
     return {
@@ -142,7 +168,8 @@ return P.map(p => `
             '.cr+.cr{border-top:1px solid rgba(127,127,127,.18)}'
             '.cr ha-icon{--mdc-icon-size:22px;flex:none;margin-top:1px}'
             '.cx{flex:1;min-width:0}'
-            '.ct{font-size:14px}'
+            '.ct{font-size:14px;white-space:normal}'
+            '.cp{flex:none;font-size:14px;font-weight:600;color:#FF9F0A}'
             '.cd{font-size:12px;color:var(--secondary-text-color);margin-top:2px;white-space:normal;overflow-wrap:anywhere}'
         ),
         'styles': {
@@ -157,7 +184,7 @@ def updates():
     content = (
         "{% set u = state_attr('" + SCORE + "', 'pending_updates') or [] %}"
         "{% if u | length == 0 %}Усе оновлено{% else %}"
-        "<details><summary>Показати список ({{ u | length }})</summary>\n\n"
+        "<details><summary>Усі доступні оновлення ({{ u | length }})</summary>\n\n"
         "{% for x in u | sort %}- {{ x | replace(' Update', '') }}\n{% endfor %}"
         "\n</details>{% endif %}"
     )
@@ -167,7 +194,9 @@ def updates():
 def score_chart():
     return {
         'type': 'custom:apexcharts-card',
+        'grid_options': {'columns': 12, 'rows': 'auto'},
         'graph_span': '7d',
+        'experimental': {'color_threshold': True},
         'header': {'show': True, 'title': "Оцінка, 7 днів", 'show_states': True, 'colorize_states': True},
         'apex_config': {
             'chart': {'height': 180},
@@ -179,7 +208,13 @@ def score_chart():
         'series': [{
             'entity': SCORE, 'name': 'Оцінка', 'color': '#32D74B', 'stroke_width': 2,
             'type': 'line', 'curve': 'stepline', 'group_by': {'func': 'min', 'duration': '1h'},
-            'show': {'in_header': 'raw'},
+            'show': {'in_header': 'raw', 'header_color_threshold': True},
+            # Doubled stops keep hard edges at the same limits as the score ring.
+            'color_threshold': [
+                {'value': 0, 'color': '#FF453A'}, {'value': 69.9, 'color': '#FF453A'},
+                {'value': 70, 'color': '#FF9F0A'}, {'value': 89.9, 'color': '#FF9F0A'},
+                {'value': 90, 'color': '#32D74B'}, {'value': 100, 'color': '#32D74B'},
+            ],
         }],
     }
 
@@ -187,6 +222,7 @@ def score_chart():
 def host_chart():
     return {
         'type': 'custom:apexcharts-card',
+        'grid_options': {'columns': 12, 'rows': 'auto'},
         'graph_span': '24h',
         'header': {'show': True, 'title': 'CPU, RAM і температура, 24 години', 'show_states': True, 'colorize_states': True},
         'apex_config': {
@@ -303,6 +339,7 @@ ${row('Процесор', '%(pc)s')}${row("Пам'ять", '%(pm)s')}${row('Ди
 def net_chart():
     return {
         'type': 'custom:apexcharts-card',
+        'grid_options': {'columns': 12, 'rows': 'auto'},
         'graph_span': '24h',
         'header': {'show': True, 'title': 'Мережа, 24 години', 'show_states': True, 'colorize_states': True},
         'apex_config': {
@@ -335,7 +372,7 @@ def build():
             'max_columns': 1,
             'theme': 'ios-dark-mode-blue-red',
             'sections': [
-                {'type': 'grid', 'cards': [heading('Стан', 'mdi:heart-pulse'), hero()]},
+                {'type': 'grid', 'cards': [heading('Стан', 'mdi:heart-pulse', tap_action=PANEL), hero()]},
                 {'type': 'grid', 'cards': [
                     heading('Що забирає бали', 'mdi:format-list-checks'),
                     checklist(),
