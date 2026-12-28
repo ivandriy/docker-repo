@@ -10,8 +10,8 @@ MARK = 'weather_air_v1'
 CO2 = 'sensor.apollo_air_1_129d28_co2'
 VOC = 'sensor.apollo_air_1_129d28_sen55_voc'
 PM_IN = 'sensor.apollo_air_1_129d28_pm_2_5_m_weight_concentration'
-PM_OUT = 'sensor.lun_misto_air_kyiv_104_pm2_5'
-AQI = 'sensor.lun_misto_air_kyiv_104_air_quality_index'
+PM_OUT = 'sensor.lun_misto_air_home_pm2_5'
+AQI = 'sensor.lun_misto_air_home_air_quality_index'
 WX = 'weather.pirateweather'
 
 ROOMS = [

@@ -458,7 +458,7 @@ STATS = {
     'rooms': [{'name': r['name'], 'temperature': r['t'], 'humidity': r['h']} for r in ROOMS.values()],
     'heating': [{'name': 'спальня', 'entity': 'climate.my_thermostat', 'color': '#FF9F0A'},
                 {'name': 'дитяча', 'entity': 'climate.childroom', 'color': '#FFD08A'}],
-    'outdoor': 'sensor.lun_misto_air_kyiv_104_temperature',
+    'outdoor': 'sensor.lun_misto_air_home_temperature',
 }
 STATS.pop('variables')  # custom element ignores it; marker kept via type
 
