@@ -262,8 +262,8 @@ services:
   # tags and cleans qBittorrent torrents (noHL, tracker errors, orphaned files)
   # config: /volume1/config/qbit_manage/config.yml (copy of qbit_manage/config.yml in this folder)
   qbit_manage:
-    # develop until a release supports qBittorrent 5.3.1 (v4.15.0 stops at 5.3.0);
-    # go back to a pinned release tag once one lists 5.3.1 in SUPPORTED_VERSIONS.json
+    # develop until a release supports qBittorrent 5.3.2 (v5.0.0 stops at 5.3.1);
+    # go back to a pinned release tag once one lists the running version in SUPPORTED_VERSIONS.json
     image: ghcr.io/stuffanthings/qbit_manage:develop
     container_name: qbit_manage
     environment:
@@ -296,6 +296,8 @@ services:
       - homepage.icon=qbittorrent.png
       - homepage.href=https://qbm.${LOCAL_DOMAIN}
       - homepage.description=Torrent tagging and cleanup
+      # auto update docker, so it keeps up with qBittorrent, which Watchtower also updates
+      - "com.centurylinklabs.watchtower.enable=true"
 
   # removes stalled and failed downloads from the Sonarr and Radarr queues and searches again.
   # Configured in its web UI (settings in /config). Lidarr is left out on purpose:
